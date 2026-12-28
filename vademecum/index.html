@@ -733,7 +733,7 @@ async function cargarInfoIA(p) {
   const imagenes = 'https://www.google.com/search?tbm=isch&q=' +
     encodeURIComponent(p.nombre + ' ' + (p.laboratorio || '') + ' envase');
   const mostrar = contenido => caja.innerHTML = `
-    <h2>Información técnica</h2>
+    <h2>Información detallada</h2>
     <div class="nota">✨ Generada por IA, puede contener errores. Verificá con el prospecto oficial.</div>
     <div style="margin-top:12px;font-size:14px;line-height:1.55;">${contenido}</div>
     <p><a href="${imagenes}" target="_blank" rel="noopener" style="color:#0071e3;font-weight:600;text-decoration:none;">🖼️ Ver imágenes del envase</a></p>`;
