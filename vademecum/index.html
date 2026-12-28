@@ -503,7 +503,6 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
     <h2>${data.nombre}</h2>
     <div class="chips" style="margin-bottom:8px;">${chip(data.droga, 212)}${chip(data.laboratorio, tono(data.laboratorio))}${chip(data.accion, 275)}</div>
-    ${data.droga ? `<button type="button" data-q="${esc(data.droga)}" onclick="buscarTexto(this.dataset.q)" style="width:100%;margin:4px 0 8px;border-radius:999px;padding:12px;">Ver todo con ${esc(data.droga)}</button>` : ''}
 
     ${listaPresentaciones}
 
