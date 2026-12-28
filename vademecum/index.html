@@ -572,6 +572,12 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
         const data = await res.json();
 
+        // Si lo buscado es un laboratorio, mostrar solo sus productos
+        const delLab = (data.resultados || []).filter(p => normalizar(p.laboratorio) === normalizar(q));
+        if (delLab.length) {
+            data.resultados = delLab;
+            data.total = delLab.length;
+        }
 
         ultimoListado = data.resultados;
         ultimaBusqueda = q;
