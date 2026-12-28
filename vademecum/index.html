@@ -398,14 +398,14 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
       // Marcas y drogas que coinciden con lo escrito, sin repetir
       const unicas = new Map();
       cacheSugerencias[clave].forEach(p => {
-        [[p.droga, 'Droga'], [p.nombre, p.laboratorio || '']].forEach(([texto, detalle]) => {
+        [[p.laboratorio, 'Laboratorio'], [p.droga, 'Droga'], [p.nombre, p.laboratorio || '']].forEach(([texto, detalle]) => {
           const t = normalizar(texto);
           if (t.includes(clave) && !unicas.has(t)) unicas.set(t, { texto, detalle });
         });
       });
 
       // Primero las que empiezan con lo escrito; dentro de eso, las drogas
-      const orden = x => (normalizar(x.texto).startsWith(clave) ? 0 : 2) + (x.detalle === 'Droga' ? 0 : 1);
+      const orden = x => (normalizar(x.texto).startsWith(clave) ? 0 : 2) + (x.detalle === 'Laboratorio' ? 0 : x.detalle === 'Droga' ? 0.5 : 1);
       sugerencias = [...unicas.values()]
         .sort((x, y) => orden(x) - orden(y) || x.texto.localeCompare(y.texto))
         .slice(0, 8);
@@ -481,7 +481,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
         lineas.push(`${nombre}: ${c.importes.map(i => `${i.tipo} ${i.precio}`).join(' / ')}`);
       });
     });
-    lineas.push('', '_Fuente: vademecum.vizta.lat_');
+    lineas.push('', '_Fuente: alfabeta.net_');
     window.open('https://wa.me/?text=' + encodeURIComponent(lineas.join('\n')), '_blank');
   }
 
