@@ -464,6 +464,26 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     buscarTodos();
   }
 
+  let fichaActual = null;
+
+  // Arma el texto de la ficha abierta y lo pasa a WhatsApp
+  function enviarWhatsApp() {
+    const d = fichaActual;
+    if (!d) return;
+    const lineas = [`*${d.nombre}*`];
+    if (d.droga) lineas.push(`Droga: ${d.droga}`);
+    if (d.laboratorio) lineas.push(`Laboratorio: ${d.laboratorio}`);
+    (d.presentaciones || []).forEach(p => {
+      lineas.push('', `• ${p.presentacion || 'Presentación'}`, `Precio: *${p.precio}*${p.fecha ? ` (${p.fecha})` : ''}`);
+      (p.coberturas || []).filter(c => c.importes.length).forEach(c => {
+        const nombre = c.nombre + (c.descripcion ? ' - ' + c.descripcion : '');
+        lineas.push(`${nombre}: ${c.importes.map(i => `${i.tipo} ${i.precio}`).join(' / ')}`);
+      });
+    });
+    lineas.push('', '_Fuente: alfabeta.net_');
+    window.open('https://wa.me/?text=' + encodeURIComponent(lineas.join('\n')), '_blank');
+  }
+
   const claveMarca = p => p.nombre + '|' + (p.laboratorio || '');
 
   async function buscar() {
@@ -493,6 +513,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
         </div>
       `).join('');
 
+      fichaActual = data;
       setTimeout(() => cargarInfoIA(data));
       resultado.innerHTML = `
   ${viendoDetalle ? `
@@ -507,6 +528,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     ${listaPresentaciones}
     <a class="chip" style="margin-top:12px;padding:9px 16px;text-decoration:none;" target="_blank" rel="noopener"
       href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(data.nombre + ' ' + (data.laboratorio || '') + ' envase')}">Ver imágenes del envase</a>
+    <button type="button" class="chip" style="--h:142;margin-top:12px;padding:9px 16px;" onclick="enviarWhatsApp()">Enviar por WhatsApp</button>
 
 
     ${data.descripcion ? `
