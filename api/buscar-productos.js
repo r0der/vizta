@@ -135,6 +135,7 @@ function puntaje(p, query) {
   if (empiezaPor(nombre, query)) return 50;
   if (empiezaPor(laboratorio, query)) return 40;
   if (empiezaPor(accion, query)) return 30;
+  if (accion.startsWith(query)) return 30;
 
   return 0;
 }
