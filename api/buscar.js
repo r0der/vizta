@@ -32,7 +32,7 @@ export default async function handler(req, res) {
 }
 
     const buffer = await response.arrayBuffer();
-    const html = new TextDecoder('iso-8859-1').decode(buffer);
+    const html = arreglarTildes(new TextDecoder('iso-8859-1').decode(buffer));
     if (req.query.debug) {
       return res.status(200).json({ html: html });
     }
@@ -136,4 +136,14 @@ function extraerDatos(htmlOriginal) {
   }).filter(p => p.precio);
 
   return { nombre, laboratorio, droga, accion, descripcion, presentaciones, fuente: 'alfabeta.net' };
+}
+
+// Repara tildes mal leídas (ej: "AntibiÃ³tico" -> "Antibiótico")
+function arreglarTildes(texto) {
+    const especiales = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ";
+    return texto.replace(/([ÂÃ])([\u0080-\u00BF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ])/g, (todo, a, b) => {
+        const i = especiales.indexOf(b);
+        const byte = i >= 0 ? 0x80 + i : b.charCodeAt(0);
+        return Buffer.from([a.charCodeAt(0), byte]).toString("utf8");
+    });
 }
