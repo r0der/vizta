@@ -448,7 +448,21 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
   // Un color fijo por laboratorio
   const tono = t => [212, 150, 275, 25, 335, 185, 45][[...String(t || '')].reduce((n, c) => n + c.charCodeAt(0), 0) % 7];
-  const chip = (t, h) => t ? `<span class="chip" style="--h:${h}">${esc(t)}</span>` : '';
+  const chip = (t, h) => t ? `<button type="button" class="chip" style="--h:${h}" onclick="buscarChip(event, this)">${esc(t)}</button>` : '';
+
+  // Tocar un chip busca todo lo relacionado
+  function buscarChip(e, el) {
+    e.stopPropagation();
+    buscarTexto(el.textContent);
+  }
+
+  function buscarTexto(q) {
+    input.value = q;
+    btnLimpiar.style.display = 'block';
+    if (viendoDetalle) history.replaceState({ vista: 'listado' }, '');
+    window.scrollTo(0, 0);
+    buscarTodos();
+  }
 
   const claveMarca = p => p.nombre + '|' + (p.laboratorio || '');
 
@@ -489,6 +503,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
     <h2>${data.nombre}</h2>
     <div class="chips" style="margin-bottom:8px;">${chip(data.droga, 212)}${chip(data.laboratorio, tono(data.laboratorio))}${chip(data.accion, 275)}</div>
+    ${data.droga ? `<button type="button" data-q="${esc(data.droga)}" onclick="buscarTexto(this.dataset.q)" style="width:100%;margin:4px 0 8px;border-radius:999px;padding:12px;">Ver todo con ${esc(data.droga)}</button>` : ''}
 
     ${listaPresentaciones}
 
