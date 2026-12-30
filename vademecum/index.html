@@ -321,7 +321,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
         <input
             type="text"
             id="q"
-            placeholder="Ej: Isis/Siegfried/drospi"
+            placeholder="Ingrese marca, molécula o laboratorio"
             autocomplete="off">
 
         <span id="btnLimpiar">✕</span>
@@ -498,10 +498,10 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(t => {
       document.getElementById('estadisticas').innerHTML = [
-        [t.productos, 'Productos comercializados'],
-        [t.laboratorios, 'Laboratorios registrados en Argentina'],
-        [t.moleculas, 'Moléculas registradas'],
-        [t.acciones, 'Acciones terapéuticas indicadas']
+        [t.productos, 'Productos registrados'],
+        [t.laboratorios, 'Laboratorios en Argentinos'],
+        [t.moleculas, 'Principios activos'],
+        [t.acciones, 'Acciones terapéuticas']
       ].map(([n, texto]) => `<div><b>${Number(n).toLocaleString('es-AR')}</b>${texto}</div>`).join('');
     })
     .catch(err => console.error('Estadísticas:', err));
