@@ -14,5 +14,9 @@ const totales = {
 export default function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', 'https://vademecum.vizta.lat');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
+  if (req.query.lista) {
+    return res.status(200).json(productos.map(({ nombre, slug, laboratorio, droga, accion }) =>
+      ({ nombre, slug, laboratorio, droga, accion })));
+  }
   return res.status(200).json(totales);
 }
