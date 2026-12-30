@@ -318,7 +318,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
 <div class="card">
   <div style="text-align:center; margin-bottom:22px;">
-  <a href="#" onclick="volverInicio(event)" aria-label="Volver al inicio" style="display:inline-block;"><img src="logo-va.png" alt="Vademecum Digital - volver al inicio" style="width:230px; max-width:70%; height:auto; cursor:pointer;"></a>
+  <a href="/" onclick="volverInicio(event)" aria-label="Volver al inicio" style="display:inline-block;"><img src="logo-va.png" alt="Vademecum Digital - volver al inicio" style="width:230px; max-width:70%; height:auto; cursor:pointer;"></a>
   <p class="subtitle" style="margin:10px 0 0;">Información de medicamentos, al instante</p>
 </div>
 
@@ -445,6 +445,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
   function elegirSugerencia(i) {
     input.value = sugerencias[i].texto;
     btnLimpiar.style.display = 'block';
+    input.style.paddingRight = '40px';
     buscarTodos();
   }
 
@@ -454,6 +455,30 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
       if (!m.contains(e.target)) m.open = false;
     });
   });
+
+  // Regresa siempre a la portada, independientemente de la vista actual.
+  function volverInicio(e) {
+    if (e) e.preventDefault();
+    viendoDetalle = false;
+    vistaActual = 'inicio';
+    laboratorioSeleccionado = '';
+    marcaSeleccionada = '';
+    accionSeleccionada = '';
+    ultimoListado = [];
+    ultimaBusqueda = '';
+    ultimoTotal = 0;
+    fichaActual = null;
+    input.value = '';
+    btnLimpiar.style.display = 'none';
+    input.style.paddingRight = '16px';
+    ocultarSugerencias();
+    resultado.innerHTML = '';
+    const homeUrl = new URL(location.href);
+    homeUrl.search = '';
+    homeUrl.hash = '';
+    history.replaceState({ vista: 'inicio' }, '', homeUrl.pathname);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   function elegirMarca(i) {
     marcaSeleccionada = i < 0 ? '' : marcasVisibles[i].clave;
@@ -481,6 +506,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
   function buscarTexto(q) {
     input.value = q;
     btnLimpiar.style.display = 'block';
+    input.style.paddingRight = '40px';
     if (viendoDetalle) history.replaceState({ vista: 'listado' }, '');
     window.scrollTo(0, 0);
     buscarTodos();
@@ -652,6 +678,9 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     <button class="volver" onclick="history.back()">← Volver al listado</button>
   ` : ''}
 
+  <div class="acciones-resultados" style="margin:0 0 12px;">
+    <button type="button" class="accion-secundaria" onclick="volverInicio()">← Volver a inicio</button>
+  </div>
   <div class="producto">
 
     <h2>${data.nombre}</h2>
@@ -684,6 +713,34 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     }
   }
   
+  async function cargarCatalogoCompleto() {
+    if (Array.isArray(todos) && todos.length) return todos;
+    if (!window.catalogoCompletoPromise) {
+      window.catalogoCompletoPromise = fetch(API_BASE + '/api/estadisticas?lista=1')
+        .then(r => { if (!r.ok) throw new Error('No se pudo cargar el catálogo'); return r.json(); })
+        .then(lista => { if (!Array.isArray(lista)) throw new Error('Catálogo inválido'); todos = lista; return todos; })
+        .catch(err => { window.catalogoCompletoPromise = null; throw err; });
+    }
+    return window.catalogoCompletoPromise;
+  }
+
+  function completarAcciones(productos) {
+    if (!Array.isArray(todos) || !todos.length) return productos;
+    const porIdentidad = new Map();
+    todos.forEach(p => {
+      const claves = [p.slug, p.nombre, `${p.nombre || ''}|${p.laboratorio || ''}`]
+        .filter(Boolean).map(normalizar);
+      claves.forEach(k => { if (!porIdentidad.has(k)) porIdentidad.set(k, p.accion || ''); });
+    });
+    return productos.map(p => {
+      if (p.accion) return p;
+      const claves = [p.slug, p.nombre, `${p.nombre || ''}|${p.laboratorio || ''}`]
+        .filter(Boolean).map(normalizar);
+      const accion = claves.map(k => porIdentidad.get(k)).find(Boolean);
+      return accion ? { ...p, accion } : p;
+    });
+  }
+
     async function buscarTodos() {
 
     const q = input.value.trim();
@@ -704,6 +761,8 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
         );
 
         const data = await res.json();
+        try { await cargarCatalogoCompleto(); } catch (e) { console.warn('No se pudo enriquecer el filtro terapéutico:', e); }
+        data.resultados = completarAcciones(data.resultados || []);
 
         // Si lo buscado es un laboratorio, mostrar solo sus productos
         const delLab = (data.resultados || []).filter(p => normalizar(p.laboratorio) === normalizar(q));
@@ -745,6 +804,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
 function mostrarListado(productos, q, total) {
 
+  productos = completarAcciones(productos || []);
   const laboratorios = [...new Set(
     productos.map(p => p.laboratorio).filter(Boolean)
   )].sort();
@@ -845,6 +905,8 @@ function mostrarListado(productos, q, total) {
     if (!ultimoListado) return;
 
     input.value = ultimaBusqueda;
+    btnLimpiar.style.display = input.value ? 'block' : 'none';
+    input.style.paddingRight = input.value ? '40px' : '16px';
 
     mostrarListado(
         ultimoListado,
@@ -879,6 +941,8 @@ function mostrarListado(productos, q, total) {
     );
 
     input.value = nombre;
+    btnLimpiar.style.display = input.value ? 'block' : 'none';
+    input.style.paddingRight = input.value ? '40px' : '16px';
 
     buscar();
 
