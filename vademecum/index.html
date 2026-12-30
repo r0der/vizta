@@ -329,7 +329,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
         <input
             type="text"
             id="q"
-            placeholder="Ej: Isis/Siegfried/drospi"
+            placeholder="Ingrese marca, droga o laboratorio"
             autocomplete="off">
 
         <span id="btnLimpiar">✕</span>
@@ -343,7 +343,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 </div>
 
 <p style="margin:12px auto 0; max-width:560px; padding:0 8px; text-align:center; font-size:12px; color:#86868b;">
-  Puede buscar por nombre, droga, laboratorio o acción terapéutica. Ej: mucolítico
+  Ej. de búsqueda: Siderblut - Hierro - Siegfried
 </p>
 
   <div class="estadisticas" id="estadisticas"></div>
@@ -561,20 +561,20 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(t => {
       document.getElementById('estadisticas').innerHTML = [
-        [t.productos, 'Productos comercializados'],
-        [t.laboratorios, 'Laboratorios registrados en Argentina'],
-        [t.moleculas, 'Moléculas registradas'],
-        [t.acciones, 'Acciones terapéuticas indicadas']
+        [t.productos, 'Marcas registradas'],
+        [t.laboratorios, 'Laboratorios en Argentina'],
+        [t.moleculas, 'Principios activos'],
+        [t.acciones, 'Grupos terapéuticos']
       ].map(([n, texto], i) => `<button type="button" onclick="abrirCategoria(${i})"><b>${Number(n).toLocaleString('es-AR')}</b>${texto}</button>`).join('');
     })
     .catch(err => console.error('Estadísticas:', err));
 
   // Listados de las tarjetas de la portada
   const CATEGORIAS = [
-    { titulo: 'Productos' },
-    { titulo: 'Laboratorios', valores: p => [p.laboratorio] },
-    { titulo: 'Moléculas', valores: p => (p.droga || '').split('+') },
-    { titulo: 'Acciones terapéuticas', valores: p => [p.accion] }
+    { titulo: 'Marcas registradas' },
+    { titulo: 'Laboratorios en Argentina', valores: p => [p.laboratorio] },
+    { titulo: 'Principios activos', valores: p => (p.droga || '').split('+') },
+    { titulo: 'Grupos terapéuticos', valores: p => [p.accion] }
   ];
   const porNombre = (a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' });
   let todos = null;
@@ -587,8 +587,8 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
   function cerrarCategoria() { resultado.innerHTML = ''; vistaActual = 'inicio'; }
 
-  async function abrirCategoria(i) {
-    if (vistaActual !== 'categoria') history.pushState({vista:'categoria'}, '', '#categoria');
+  async function abrirCategoria(i, desdeHistorial = false) {
+    if (!desdeHistorial && vistaActual !== 'categoria') history.pushState({vista:'categoria', categoria:i}, '', '#categoria');
     vistaActual = 'categoria';
     categoriaActual = i;
     ocultarSugerencias();
@@ -626,7 +626,8 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     window.scrollTo(0, 0);
   }
 
-  function abrirGrupo(n) {
+  function abrirGrupo(n, desdeHistorial = false) {
+    if (!desdeHistorial) history.pushState({vista:'grupo', categoria:categoriaActual, grupo:n}, '', '#grupo');
     const g = grupos[n];
     laboratorioSeleccionado = '';
     marcaSeleccionada = '';
@@ -858,7 +859,7 @@ function mostrarListado(productos, q, total) {
         ...acciones.map((a, i) => [i, esc(a), normalizar(a) === normalizar(accionSeleccionada)])
     ])}
 
-    ${laboratorioSeleccionado || marca ? `
+    ${laboratorioSeleccionado || marca || accionSeleccionada ? `
     <button type="button" onclick="limpiarFiltros()"
       style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#eef4ff;color:#0071e3;font-size:15px;font-weight:600;cursor:pointer;">
       ✕ Limpiar filtros
@@ -1027,9 +1028,27 @@ window.addEventListener('load', () => {
 
 });
 
-window.addEventListener('popstate', () => {
-    if (viendoDetalle) { volverAlListado(); return; }
-    if (vistaActual === 'categoria' || vistaActual === 'listado') volverInicio();
+window.addEventListener('popstate', (event) => {
+    const estado = event.state || {};
+
+    // Restaurar la pantalla anterior según la entrada real del historial.
+    if (estado.vista === 'detalle' || viendoDetalle) {
+      volverAlListado();
+      return;
+    }
+
+    if (estado.vista === 'grupo') {
+      categoriaActual = Number.isInteger(estado.categoria) ? estado.categoria : categoriaActual;
+      abrirGrupo(Number.isInteger(estado.grupo) ? estado.grupo : 0, true);
+      return;
+    }
+
+    if (estado.vista === 'categoria') {
+      abrirCategoria(Number.isInteger(estado.categoria) ? estado.categoria : categoriaActual, true);
+      return;
+    }
+
+    if (vistaActual !== 'inicio') volverInicio();
   });
 
 let deferredPrompt = null;
