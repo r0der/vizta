@@ -836,6 +836,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 
   async function compartirActual() {
     const url = new URL(location.href);
+    url.searchParams.delete('producto');
     if (ultimaBusqueda) url.searchParams.set('q', ultimaBusqueda);
     url.hash = '';
     const datos = {title:'Vademécum Argentino', text:`Resultados para ${ultimaBusqueda}`, url:url.toString()};
@@ -849,7 +850,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
     if (!fichaActual) return;
     const url = new URL(location.href);
     url.searchParams.delete('q');
-    url.searchParams.set('producto', fichaActual.nombre); url.hash = '';
+    url.searchParams.set('producto', fichaActual.slug || fichaActual.nombre); url.hash = '';
     const datos = {title:fichaActual.nombre, text:`Ficha de ${fichaActual.nombre} en Vademécum Argentino`, url:url.toString()};
     try {
       if (navigator.share) await navigator.share(datos);
@@ -981,7 +982,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
       `).join('');
 
       // La ficha usa el mismo slug con el que se abrió desde el listado
-      if (viendoDetalle && !data.slug) data.slug = q;
+      if (!data.slug) data.slug = q;
       fichaActual = data;
       setTimeout(() => cargarInfoIA(data));
       resultado.innerHTML = `
@@ -1089,6 +1090,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         actualizarVisibilidadEstadisticas();
         activarNav('inicio');
         const urlBusqueda = new URL(location.href);
+        urlBusqueda.searchParams.delete('producto');
         urlBusqueda.searchParams.set('q', q); urlBusqueda.hash = '';
         history.replaceState({vista:'listado'}, '', urlBusqueda);
 
@@ -1424,6 +1426,28 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');
 }
 
+
+// Abre los enlaces compartidos: ?producto=... (ficha) o ?q=... (resultados)
+async function abrirEnlaceCompartido() {
+  const params = new URLSearchParams(location.search);
+  const producto = (params.get('producto') || '').trim();
+  const busqueda = (params.get('q') || '').trim();
+  const texto = producto || busqueda;
+  if (!texto) return;
+
+  input.value = texto;
+  btnLimpiar.style.display = 'block';
+  input.style.paddingRight = '40px';
+  history.replaceState({ vista: 'inicio' }, '', location.href);
+
+  if (!producto) return buscarTodos();
+
+  await buscar();
+  // Si no se encontró la ficha, mostrar la lista de coincidencias
+  if (!resultado.querySelector('.producto')) return buscarTodos();
+  input.value = fichaActual.nombre;
+}
+abrirEnlaceCompartido();
 </script>
 
 <div id="modalIA" class="modal-ia">
