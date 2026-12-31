@@ -475,6 +475,14 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 }
 </style>
 
+<style id="va-ancho-unico">
+/* PC y tablet: buscador, contenido y barra inferior con el mismo ancho */
+@media (min-width:481px) {
+  .card { max-width:560px !important; margin-left:auto; margin-right:auto; }
+  .buscador, .estadisticas, #resultado { box-sizing:border-box; width:100%; max-width:560px !important; margin-left:auto !important; margin-right:auto !important; }
+  .va-bottom-nav { box-sizing:border-box; width:min(560px, calc(100% - 48px)); }
+}
+</style>
 </head>
 <body>
 
