@@ -544,10 +544,21 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   let viendoDetalle = false;
   let scrollListado = 0;
   let vistaActual = 'inicio';
+
+  // Las estadísticas solo pertenecen a la portada: se ocultan en categorías,
+  // favoritos, fichas y búsquedas (incluso mientras se escribe).
+  const panelEstadisticas = document.getElementById('estadisticas');
+  function actualizarVisibilidadEstadisticas() {
+    if (!panelEstadisticas) return;
+    const mostrar = vistaActual === 'inicio' && !input.value.trim();
+    panelEstadisticas.classList.toggle('va-ocultas', !mostrar);
+  }
   let laboratorioSeleccionado = '';
   let accionSeleccionada = '';
 
   input.addEventListener('input', () => {
+    if (input.value.trim()) { vistaActual = 'busqueda'; activarNav('inicio'); }
+    actualizarVisibilidadEstadisticas();
     const hayTexto = input.value.length > 0;
     btnLimpiar.style.display = hayTexto ? 'block' : 'none';
     input.style.paddingRight = hayTexto ? '40px' : '16px';
@@ -640,6 +651,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   function mostrarCategorias() {
     history.pushState({vista:'categorias-menu'}, '', '#categorias');
     vistaActual = 'categorias-menu';
+    actualizarVisibilidadEstadisticas();
     activarNav('categorias');
     resultado.innerHTML = `<div class="titulo"><b>Explorar categorías</b></div>
       <p style="color:#8490a3;font-size:14px;margin:8px 0 16px;">Explorá el vademécum por diferentes criterios.</p>
@@ -649,6 +661,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   function mostrarFavoritos(actualizar = false) {
     if (!actualizar) history.pushState({vista:'favoritos'}, '', '#favoritos');
     vistaActual = 'favoritos';
+    actualizarVisibilidadEstadisticas();
     activarNav('favoritos');
     const favoritos = obtenerFavoritos();
     if (!favoritos.length) {
@@ -740,6 +753,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
     ultimoTotal = 0;
     fichaActual = null;
     input.value = '';
+    actualizarVisibilidadEstadisticas();
     btnLimpiar.style.display = 'none';
     input.style.paddingRight = '16px';
     ocultarSugerencias();
@@ -776,6 +790,8 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 
   function buscarTexto(q) {
     input.value = q;
+    vistaActual = 'busqueda';
+    actualizarVisibilidadEstadisticas();
     btnLimpiar.style.display = 'block';
     input.style.paddingRight = '40px';
     if (viendoDetalle) history.replaceState({ vista: 'listado' }, '');
@@ -861,6 +877,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   async function abrirCategoria(i, desdeHistorial = false) {
     if (!desdeHistorial && vistaActual !== 'categoria') history.pushState({vista:'categoria', categoria:i}, '', '#categoria');
     vistaActual = 'categoria';
+    actualizarVisibilidadEstadisticas();
     activarNav('categorias');
     categoriaActual = i;
     ocultarSugerencias();
@@ -921,6 +938,8 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   async function buscar() {
     const q = input.value.trim();
     if (!q) return;
+    vistaActual = 'detalle';
+    actualizarVisibilidadEstadisticas();
 
     ocultarSugerencias();
     btn.disabled = true;
@@ -1019,6 +1038,8 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 
     const q = input.value.trim();
     if (!q) return;
+    vistaActual = 'busqueda';
+    actualizarVisibilidadEstadisticas();
 
     // Reiniciar filtro de laboratorio
     laboratorioSeleccionado = '';
@@ -1427,53 +1448,51 @@ if ('serviceWorker' in navigator) {
 
 <script id="va-stat-counter-animation">
 (function () {
-  const duration = 500; // milisegundos: 0,5 segundos
-  const reduceMotion = window.matchMedia &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = 500;
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animated = new WeakSet();
 
   function animateStatNumber(el) {
-    if (el.dataset.vaCounterDone === '1') return;
+    if (animated.has(el)) return;
     const raw = (el.textContent || '').trim();
     const match = raw.match(/^([\d.,\s]+)(.*)$/);
     if (!match) return;
-
     const target = Number(match[1].replace(/[.,\s]/g, ''));
     if (!Number.isFinite(target)) return;
-
-    el.dataset.vaCounterDone = '1';
+    animated.add(el);
     const suffix = match[2] || '';
     const start = Math.max(0, target - Math.min(95, Math.round(target * 0.01)));
     const formatter = new Intl.NumberFormat('es-AR');
-    if (reduceMotion || target === start) {
-      el.textContent = formatter.format(target) + suffix;
-      return;
-    }
-
+    if (reduceMotion || target === start) { el.textContent = formatter.format(target) + suffix; return; }
     const began = performance.now();
     el.textContent = formatter.format(start) + suffix;
-
     function frame(now) {
       const progress = Math.min(1, (now - began) / duration);
-      // Ease-out suave: arranca rápido y termina con precisión.
       const eased = 1 - Math.pow(1 - progress, 3);
-      const value = Math.round(start + (target - start) * eased);
-      el.textContent = formatter.format(value) + suffix;
+      el.textContent = formatter.format(Math.round(start + (target - start) * eased)) + suffix;
       if (progress < 1) requestAnimationFrame(frame);
       else el.textContent = formatter.format(target) + suffix;
     }
     requestAnimationFrame(frame);
   }
 
-  function initCounters() {
-    const stats = document.querySelectorAll('.estadisticas b');
-    stats.forEach(animateStatNumber);
+  function scan(node) {
+    if (!node || node.nodeType !== 1) return;
+    if (node.matches && node.matches('.estadisticas b')) animateStatNumber(node);
+    node.querySelectorAll && node.querySelectorAll('.estadisticas b').forEach(animateStatNumber);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initCounters, { once: true });
-  } else {
-    initCounters();
+  // Las estadísticas llegan de la API después de DOMContentLoaded. Observar
+  // su inserción evita intentar animar un panel que todavía está vacío.
+  function init() {
+    scan(document);
+    const panel = document.getElementById('estadisticas');
+    if (!panel) return;
+    const observer = new MutationObserver(() => scan(panel));
+    observer.observe(panel, { childList: true, subtree: true, characterData: true });
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
 })();
 </script>
 
