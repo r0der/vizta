@@ -313,6 +313,42 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 .estadisticas b{display:block;font-size:24px;color:#0071e3}
 .estadisticas:empty,.estadisticas:has(~ #resultado:not(:empty)){display:none}
 </style>
+
+<style id="va-bottom-nav-favorites">
+body { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+.va-bottom-nav {
+  position: fixed; z-index: 5000; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: min(430px, calc(100% - 28px));
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 5px;
+  padding: 8px; border: 1px solid rgba(255,255,255,.85); border-radius: 23px;
+  background: rgba(255,255,255,.91); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 12px 38px rgba(24,48,87,.18);
+}
+.va-nav-item {
+  position: relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+  min-height:57px; padding:7px 4px; border:0; border-radius:16px; background:transparent;
+  color:#8993a5; font:600 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.va-nav-item i { font-size:19px; }
+.va-nav-item.active { color:#0875e8; background:#edf5ff; }
+.va-fav-count {
+  position:absolute; top:1px; left:calc(50% + 8px); min-width:17px; height:17px; padding:0 4px;
+  border-radius:99px; background:#0875e8; color:#fff; font-size:10px; line-height:17px;
+}
+.va-heart {
+  display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px;
+  border:1px solid #e7edf5; border-radius:50%; background:#fff; color:#8a96a8;
+  font-size:17px; padding:0; cursor:pointer; flex:0 0 auto;
+}
+.va-heart.is-favorite { color:#e54868; background:#fff1f4; border-color:#ffd5df; }
+.va-item-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.va-item-head h3 { flex:1; min-width:0; }
+.va-detail-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.va-empty-favorites { padding:35px 18px; text-align:center; color:#7b879a; background:#fff; border:1px solid #e9eef5; border-radius:20px; }
+.va-empty-favorites i { display:block; font-size:32px; color:#b8c4d5; margin-bottom:12px; }
+@media(min-width:700px) { .va-bottom-nav { bottom:18px; } }
+</style>
+
 </head>
 <body>
 
@@ -350,6 +386,20 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
   <div id="resultado"></div>
 </div>
+
+<nav class="va-bottom-nav" aria-label="Navegación principal">
+  <button type="button" class="va-nav-item active" id="navInicio" onclick="volverInicio()">
+    <i class="fa-solid fa-house" aria-hidden="true"></i><span>Inicio</span>
+  </button>
+  <button type="button" class="va-nav-item" id="navCategorias" onclick="mostrarCategorias()">
+    <i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Categorías</span>
+  </button>
+  <button type="button" class="va-nav-item" id="navFavoritos" onclick="mostrarFavoritos()">
+    <i class="fa-regular fa-heart" aria-hidden="true"></i><span>Favoritos</span>
+    <b class="va-fav-count" id="vaFavCount" hidden>0</b>
+  </button>
+</nav>
+
 <button id="btnArriba" type="button" aria-label="Ir arriba" title="Ir arriba" onclick="window.scrollTo({top:0,behavior:'smooth'})"><i class="fa-solid fa-arrow-up"></i></button>
 
 <script>
@@ -397,6 +447,102 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
 
   const normalizar = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  // Favoritos guardados localmente en este dispositivo (sin modificar el backend).
+  const VA_FAVORITES_KEY = 'vademecum_favoritos_v1';
+  function obtenerFavoritos() {
+    try { return JSON.parse(localStorage.getItem(VA_FAVORITES_KEY) || '[]'); }
+    catch (e) { return []; }
+  }
+  function claveFavorito(p) {
+    return String(p.slug || (p.nombre || '') + '|' + (p.laboratorio || '')).toLowerCase();
+  }
+  function esFavorito(p) {
+    const key = claveFavorito(p);
+    return obtenerFavoritos().some(x => x.key === key);
+  }
+  function actualizarContadorFavoritos() {
+    const n = obtenerFavoritos().length;
+    const badge = document.getElementById('vaFavCount');
+    if (badge) { badge.textContent = n; badge.hidden = !n; }
+    const icon = document.querySelector('#navFavoritos i');
+    if (icon) icon.className = n ? 'fa-solid fa-heart' : 'fa-regular fa-heart';
+  }
+  function alternarFavorito(p, ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (!p) return;
+    const favoritos = obtenerFavoritos();
+    const key = claveFavorito(p);
+    const index = favoritos.findIndex(x => x.key === key);
+    if (index >= 0) favoritos.splice(index, 1);
+    else favoritos.push({
+      key, slug: p.slug || '', nombre: p.nombre || '',
+      laboratorio: p.laboratorio || '', droga: p.droga || '', accion: p.accion || ''
+    });
+    try { localStorage.setItem(VA_FAVORITES_KEY, JSON.stringify(favoritos)); }
+    catch (e) { alert('No se pudo guardar el favorito en este dispositivo.'); return; }
+    actualizarContadorFavoritos();
+  activarNav('inicio');
+    if (vistaActual === 'favoritos') mostrarFavoritos(true);
+    else {
+      document.querySelectorAll('[data-fav-key]').forEach(el => {
+        if (el.dataset.favKey === key) {
+          const active = esFavorito(p);
+          el.classList.toggle('is-favorite', active);
+          el.innerHTML = active ? '<i class="fa-solid fa-heart" aria-hidden="true"></i>' : '<i class="fa-regular fa-heart" aria-hidden="true"></i>';
+          el.setAttribute('aria-pressed', String(active));
+          el.setAttribute('aria-label', active ? 'Quitar de favoritos' : 'Agregar a favoritos');
+        }
+      });
+    }
+  }
+  function botonFavorito(p) {
+    const active = esFavorito(p);
+    return `<button type="button" class="va-heart ${active ? 'is-favorite' : ''}"
+      data-fav-key="${esc(claveFavorito(p))}" aria-label="${active ? 'Quitar de favoritos' : 'Agregar a favoritos'}"
+      aria-pressed="${active}" onclick='alternarFavorito(${JSON.stringify({
+        slug: p.slug || '', nombre: p.nombre || '', laboratorio: p.laboratorio || '',
+        droga: p.droga || '', accion: p.accion || ''
+      }).replace(/'/g, '&#39;')}, event)'>
+      <i class="${active ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>
+    </button>`;
+  }
+  function activarNav(vista) {
+    ['Inicio','Categorias','Favoritos'].forEach(x => {
+      const el = document.getElementById('nav' + x);
+      if (el) el.classList.toggle('active', vista === x.toLowerCase());
+    });
+  }
+  function mostrarCategorias() {
+    history.pushState({vista:'categorias-menu'}, '', '#categorias');
+    vistaActual = 'categorias-menu';
+    activarNav('categorias');
+    resultado.innerHTML = `<div class="titulo"><b>Explorar categorías</b></div>
+      <p style="color:#8490a3;font-size:14px;margin:8px 0 16px;">Explorá el vademécum por diferentes criterios.</p>
+      ${CATEGORIAS.map((c,i) => `<button type="button" class="fila-lista" onclick="abrirCategoria(${i})"><span>${esc(c.titulo)}</span><i class="fa-solid fa-chevron-right" style="color:#9aa6b8"></i></button>`).join('')}`;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function mostrarFavoritos(actualizar = false) {
+    if (!actualizar) history.pushState({vista:'favoritos'}, '', '#favoritos');
+    vistaActual = 'favoritos';
+    activarNav('favoritos');
+    const favoritos = obtenerFavoritos();
+    if (!favoritos.length) {
+      resultado.innerHTML = `<div class="titulo"><b>Mis favoritos</b></div>
+        <div class="va-empty-favorites"><i class="fa-regular fa-heart"></i>
+        Todavía no guardaste medicamentos.<br><small>Usá el corazón de cada ficha para agregarlos acá.</small></div>`;
+    } else {
+      resultado.innerHTML = `<div class="titulo"><b>Mis favoritos</b><br><small>${favoritos.length} medicamentos guardados en este dispositivo</small></div>
+        <div class="lista">${favoritos.map(p => `<div class="item">
+          <div class="va-item-head"><h3>${esc(p.nombre)}</h3>${botonFavorito(p)}</div>
+          <div class="chips">${chip(p.droga,212)}${chip(p.laboratorio,tono(p.laboratorio))}</div>
+          <button type="button" class="accion-secundaria" style="margin-top:10px" onclick="buscarProducto('${esc(p.slug)}')">Ver ficha</button>
+        </div>`).join('')}</div>`;
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  actualizarContadorFavoritos();
+
 
   function ocultarSugerencias() {
     clearTimeout(debounceTimer);
@@ -461,6 +607,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     if (e) e.preventDefault();
     viendoDetalle = false;
     vistaActual = 'inicio';
+    activarNav('inicio');
     laboratorioSeleccionado = '';
     marcaSeleccionada = '';
     accionSeleccionada = '';
@@ -590,6 +737,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
   async function abrirCategoria(i, desdeHistorial = false) {
     if (!desdeHistorial && vistaActual !== 'categoria') history.pushState({vista:'categoria', categoria:i}, '', '#categoria');
     vistaActual = 'categoria';
+    activarNav('categorias');
     categoriaActual = i;
     ocultarSugerencias();
     resultado.innerHTML = '<p class="loading">Cargando...</p>';
@@ -633,6 +781,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
     marcaSeleccionada = '';
     accionSeleccionada = '';
     vistaActual = 'listado';
+    activarNav('categorias');
     ultimoListado = g.productos;
     ultimaBusqueda = g.nombre;
     ultimoTotal = g.productos.length;
@@ -684,7 +833,7 @@ button.chip:hover{background:hsl(var(--h,212) 85% 88%)}
   </div>
   <div class="producto">
 
-    <h2>${data.nombre}</h2>
+    <div class="va-detail-head"><h2>${data.nombre}</h2>${botonFavorito(data)}</div>
     <div class="chips" style="margin-bottom:8px;">${chip(data.droga, 212)}${chip(data.laboratorio, tono(data.laboratorio))}${chip(data.accion, 275)}</div>
 
     ${listaPresentaciones}
@@ -870,7 +1019,7 @@ function mostrarListado(productos, q, total) {
 
     <div class="lista">` + productosFiltrados.map(p => `
       <div class="item" style="--h:${tono(p.laboratorio)}" onclick="buscarProducto('${p.slug}')">
-        <h3>${p.nombre}</h3>
+        <div class="va-item-head"><h3>${esc(p.nombre)}</h3>${botonFavorito(p)}</div>
         <div class="chips">${chip(p.droga, 212)}${chip(p.laboratorio, tono(p.laboratorio))}</div>
       </div>
     `).join('') + '</div>';
