@@ -385,16 +385,16 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 .input-wrapper::before {
   content:"";
   position:absolute; z-index:2; left:17px; top:50%;
-  width:13px; height:13px; border:2px solid #8291a8; border-radius:50%;
+  width:10px; height:10px; border:1.5px solid #8291a8; border-radius:50%;
   transform:translateY(-60%); pointer-events:none;
 }
 .input-wrapper::after {
-  content:""; position:absolute; z-index:2; left:30px; top:calc(50% + 6px);
-  width:7px; height:2px; border-radius:2px; background:#8291a8;
+  content:""; position:absolute; z-index:2; left:26px; top:calc(50% + 5px);
+  width:5px; height:1.5px; border-radius:2px; background:#8291a8;
   transform:rotate(45deg); pointer-events:none;
 }
 .buscador input {
-  min-height:54px; padding:0 42px !important; border:0 !important;
+  min-height:54px; padding:0 34px !important; border:0 !important;
   border-radius:16px !important; background:transparent !important;
   color:var(--va-ink); font-size:15px;
 }
@@ -461,8 +461,9 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   .card > div:first-child img { width:180px !important; }
   .buscador { padding:6px !important; gap:5px !important; }
   .buscador input { min-height:51px; padding-left:39px !important; padding-right:35px !important; }
-  .input-wrapper::before { left:14px; }
-  .input-wrapper::after { left:27px; }
+  .input-wrapper::before { left:12px; }
+  .input-wrapper::after { left:22px; }
+  .buscador input { padding-left:30px !important; }
   #btnBuscar { min-height:51px; padding:0 17px !important; font-size:14px; }
   .estadisticas { gap:10px !important; margin-top:22px !important; }
   .estadisticas button { min-height:105px; padding:15px 13px !important; border-radius:19px !important; }
@@ -544,6 +545,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   let viendoDetalle = false;
   let scrollListado = 0;
   let vistaActual = 'inicio';
+  let vistaOrigenDetalle = 'listado';
 
   // Las estadísticas solo pertenecen a la portada: se ocultan en categorías,
   // favoritos, fichas y búsquedas (incluso mientras se escribe).
@@ -552,6 +554,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
     if (!panelEstadisticas) return;
     const mostrar = vistaActual === 'inicio' && !input.value.trim();
     panelEstadisticas.classList.toggle('va-ocultas', !mostrar);
+    panelEstadisticas.style.display = mostrar ? 'grid' : 'none';
   }
   let laboratorioSeleccionado = '';
   let accionSeleccionada = '';
@@ -853,6 +856,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         [t.moleculas, 'Principios activos'],
         [t.acciones, 'Grupos terapéuticos']
       ].map(([n, texto], i) => `<button type="button" onclick="abrirCategoria(${i})"><b>${Number(n).toLocaleString('es-AR')}</b>${texto}</button>`).join('');
+      if (window.vaAnimarEstadisticas) window.vaAnimarEstadisticas();
     })
     .catch(err => console.error('Estadísticas:', err));
 
@@ -971,9 +975,6 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
     <button class="volver" onclick="history.back()">← Volver al listado</button>
   ` : ''}
 
-  <div class="acciones-resultados" style="margin:0 0 12px;">
-    <button type="button" class="accion-secundaria" onclick="volverInicio()">← Volver a inicio</button>
-  </div>
   <div class="producto">
 
     <div class="va-detail-head"><h2>${data.nombre}</h2>${botonFavorito(data)}</div>
@@ -1071,6 +1072,8 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         ultimoTotal = data.total;
         viendoDetalle = false;
         vistaActual = 'listado';
+        actualizarVisibilidadEstadisticas();
+        activarNav('inicio');
         const urlBusqueda = new URL(location.href);
         urlBusqueda.searchParams.set('q', q); urlBusqueda.hash = '';
         history.replaceState({vista:'listado'}, '', urlBusqueda);
@@ -1135,7 +1138,6 @@ function mostrarListado(productos, q, total) {
     <div>
       <div class="titulo"><b>${productosFiltrados.length}</b> resultados para “${esc(q)}”</div>
       <div class="acciones-resultados">
-        <button type="button" class="accion-secundaria" onclick="volverInicio()">← Volver a inicio</button>
         <button type="button" class="accion-secundaria" onclick="compartirActual()"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
       </div>
       <div style="margin-top:14px;">
@@ -1222,6 +1224,7 @@ function mostrarListado(productos, q, total) {
 
   function buscarProducto(nombre){
 
+    vistaOrigenDetalle = vistaActual;
     scrollListado = window.scrollY;
 
     viendoDetalle = true;
@@ -1229,7 +1232,8 @@ function mostrarListado(productos, q, total) {
 
     history.pushState(
         {
-            vista: 'detalle'
+            vista: 'detalle',
+            origen: vistaOrigenDetalle
         },
         '',
         '#producto'
@@ -1327,7 +1331,15 @@ window.addEventListener('popstate', (event) => {
 
     // Restaurar la pantalla anterior según la entrada real del historial.
     if (estado.vista === 'detalle' || viendoDetalle) {
-      volverAlListado();
+      if (vistaOrigenDetalle === 'favoritos' || estado.origen === 'favoritos') {
+        viendoDetalle = false;
+        vistaActual = 'favoritos';
+        activarNav('favoritos');
+        actualizarVisibilidadEstadisticas();
+        mostrarFavoritos(true);
+      } else {
+        volverAlListado();
+      }
       return;
     }
 
@@ -1450,45 +1462,40 @@ if ('serviceWorker' in navigator) {
 (function () {
   const duration = 500;
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const animated = new WeakSet();
+  const running = new WeakMap();
 
   function animateStatNumber(el) {
-    if (animated.has(el)) return;
+    if (!el || running.has(el)) return;
     const raw = (el.textContent || '').trim();
     const match = raw.match(/^([\d.,\s]+)(.*)$/);
     if (!match) return;
     const target = Number(match[1].replace(/[.,\s]/g, ''));
     if (!Number.isFinite(target)) return;
-    animated.add(el);
     const suffix = match[2] || '';
     const start = Math.max(0, target - Math.min(95, Math.round(target * 0.01)));
     const formatter = new Intl.NumberFormat('es-AR');
     if (reduceMotion || target === start) { el.textContent = formatter.format(target) + suffix; return; }
     const began = performance.now();
+    running.set(el, true);
     el.textContent = formatter.format(start) + suffix;
     function frame(now) {
       const progress = Math.min(1, (now - began) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
       el.textContent = formatter.format(Math.round(start + (target - start) * eased)) + suffix;
       if (progress < 1) requestAnimationFrame(frame);
-      else el.textContent = formatter.format(target) + suffix;
+      else { el.textContent = formatter.format(target) + suffix; running.delete(el); }
     }
     requestAnimationFrame(frame);
   }
 
-  function scan(node) {
-    if (!node || node.nodeType !== 1) return;
-    if (node.matches && node.matches('.estadisticas b')) animateStatNumber(node);
-    node.querySelectorAll && node.querySelectorAll('.estadisticas b').forEach(animateStatNumber);
-  }
-
-  // Las estadísticas llegan de la API después de DOMContentLoaded. Observar
-  // su inserción evita intentar animar un panel que todavía está vacío.
+  window.vaAnimarEstadisticas = function () {
+    document.querySelectorAll('#estadisticas b').forEach(animateStatNumber);
+  };
   function init() {
-    scan(document);
+    window.vaAnimarEstadisticas();
     const panel = document.getElementById('estadisticas');
     if (!panel) return;
-    const observer = new MutationObserver(() => scan(panel));
+    const observer = new MutationObserver(() => window.vaAnimarEstadisticas());
     observer.observe(panel, { childList: true, subtree: true, characterData: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
