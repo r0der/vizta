@@ -443,6 +443,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   font-size:clamp(27px,6vw,35px) !important;
   line-height:1; font-weight:750; letter-spacing:-.05em;
 }
+.estadisticas.va-ocultas, .estadisticas:empty { display:none !important; }
 #resultado { margin-top:27px !important; }
 .titulo { color:#7b879b !important; }
 .titulo b { color:#17243d !important; }
@@ -503,9 +504,9 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
 
 </div>
 
-<p style="margin:12px auto 0; max-width:560px; padding:0 8px; text-align:center; font-size:12px; color:#86868b;">
+<!-- <p style="margin:12px auto 0; max-width:560px; padding:0 8px; text-align:center; font-size:12px; color:#86868b;">
   Ej. de búsqueda: Siderblut - Hierro - Siegfried
-</p>
+</p> -->
 
   <div class="estadisticas" id="estadisticas"></div>
 
@@ -552,10 +553,12 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   const panelEstadisticas = document.getElementById('estadisticas');
   function actualizarVisibilidadEstadisticas() {
     if (!panelEstadisticas) return;
-    const mostrar = vistaActual === 'inicio' && !input.value.trim();
+    // Visibles solo en la portada: buscador vacío y sin contenido debajo
+    const mostrar = !input.value.trim() && !resultado.innerHTML.trim();
     panelEstadisticas.classList.toggle('va-ocultas', !mostrar);
     panelEstadisticas.style.display = mostrar ? 'grid' : 'none';
   }
+  new MutationObserver(actualizarVisibilidadEstadisticas).observe(resultado, { childList: true });
   let laboratorioSeleccionado = '';
   let accionSeleccionada = '';
 
@@ -589,15 +592,27 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   // Favoritos guardados localmente en este dispositivo (sin modificar el backend).
   const VA_FAVORITES_KEY = 'vademecum_favoritos_v1';
   function obtenerFavoritos() {
-    try { return JSON.parse(localStorage.getItem(VA_FAVORITES_KEY) || '[]'); }
+    try {
+      const unicos = [];
+      JSON.parse(localStorage.getItem(VA_FAVORITES_KEY) || '[]').forEach(p => {
+        const previo = unicos.find(x => mismoProducto(x, p));
+        if (!previo) unicos.push(p);
+        else if (!previo.slug) previo.slug = p.slug || '';
+      });
+      return unicos;
+    }
     catch (e) { return []; }
   }
+  const limpio = t => normalizar(t).replace(/[^a-z0-9]/g, '');
   function claveFavorito(p) {
-    return String(p.slug || (p.nombre || '') + '|' + (p.laboratorio || '')).toLowerCase();
+    return limpio(p.nombre) + '|' + limpio(p.laboratorio);
+  }
+  function mismoProducto(a, b) {
+    if (a.slug && b.slug && a.slug.toLowerCase() === b.slug.toLowerCase()) return true;
+    return claveFavorito(a) === claveFavorito(b);
   }
   function esFavorito(p) {
-    const key = claveFavorito(p);
-    return obtenerFavoritos().some(x => x.key === key);
+    return obtenerFavoritos().some(x => mismoProducto(x, p));
   }
   function actualizarContadorFavoritos() {
     const n = obtenerFavoritos().length;
@@ -609,10 +624,9 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
   function alternarFavorito(p, ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
     if (!p) return;
-    const favoritos = obtenerFavoritos();
+    let favoritos = obtenerFavoritos();
     const key = claveFavorito(p);
-    const index = favoritos.findIndex(x => x.key === key);
-    if (index >= 0) favoritos.splice(index, 1);
+    if (favoritos.some(x => mismoProducto(x, p))) favoritos = favoritos.filter(x => !mismoProducto(x, p));
     else favoritos.push({
       key, slug: p.slug || '', nombre: p.nombre || '',
       laboratorio: p.laboratorio || '', droga: p.droga || '', accion: p.accion || ''
@@ -620,7 +634,6 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
     try { localStorage.setItem(VA_FAVORITES_KEY, JSON.stringify(favoritos)); }
     catch (e) { alert('No se pudo guardar el favorito en este dispositivo.'); return; }
     actualizarContadorFavoritos();
-  activarNav('inicio');
     if (vistaActual === 'favoritos') mostrarFavoritos(true);
     else {
       document.querySelectorAll('[data-fav-key]').forEach(el => {
@@ -673,10 +686,9 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         Todavía no guardaste medicamentos.<br><small>Usá el corazón de cada ficha para agregarlos acá.</small></div>`;
     } else {
       resultado.innerHTML = `<div class="titulo"><b>Mis favoritos</b><br><small>${favoritos.length} medicamentos guardados en este dispositivo</small></div>
-        <div class="lista">${favoritos.map(p => `<div class="item">
+        <div class="lista">${favoritos.map(p => `<div class="item" onclick='buscarProducto(${JSON.stringify(p.slug || p.nombre).replace(/'/g, '&#39;')})'>
           <div class="va-item-head"><h3>${esc(p.nombre)}</h3>${botonFavorito(p)}</div>
           <div class="chips">${chip(p.droga,212)}${chip(p.laboratorio,tono(p.laboratorio))}</div>
-          <button type="button" class="accion-secundaria" style="margin-top:10px" onclick="buscarProducto('${esc(p.slug)}')">Ver ficha</button>
         </div>`).join('')}</div>`;
     }
     window.scrollTo({top:0,behavior:'smooth'});
@@ -818,7 +830,7 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         lineas.push(`${nombre}: ${c.importes.map(i => `${i.tipo} ${i.precio}`).join(' / ')}`);
       });
     });
-    lineas.push('', '_Fuente: alfabeta.net_');
+    lineas.push('', '_Fuente: vademecum.vizta.lat_');
     window.open('https://wa.me/?text=' + encodeURIComponent(lineas.join('\n')), '_blank');
   }
 
@@ -968,6 +980,8 @@ p.subtitle { color:#74829a !important; font-size:15px !important; letter-spacing
         </div>
       `).join('');
 
+      // La ficha usa el mismo slug con el que se abrió desde el listado
+      if (viendoDetalle && !data.slug) data.slug = q;
       fichaActual = data;
       setTimeout(() => cargarInfoIA(data));
       resultado.innerHTML = `
@@ -1270,6 +1284,9 @@ function mostrarListado(productos, q, total) {
 
     btnLimpiar.style.display='none';
 
+    vistaActual = 'inicio';
+    actualizarVisibilidadEstadisticas();
+
     input.focus();
 
 });
@@ -1336,6 +1353,8 @@ window.addEventListener('popstate', (event) => {
         vistaActual = 'favoritos';
         activarNav('favoritos');
         actualizarVisibilidadEstadisticas();
+        input.value = '';
+        btnLimpiar.style.display = 'none';
         mostrarFavoritos(true);
       } else {
         volverAlListado();
@@ -1493,10 +1512,6 @@ if ('serviceWorker' in navigator) {
   };
   function init() {
     window.vaAnimarEstadisticas();
-    const panel = document.getElementById('estadisticas');
-    if (!panel) return;
-    const observer = new MutationObserver(() => window.vaAnimarEstadisticas());
-    observer.observe(panel, { childList: true, subtree: true, characterData: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
